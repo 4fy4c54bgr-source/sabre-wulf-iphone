@@ -1,1 +1,76 @@
-
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#071b12">
+<title>Sabre Wulf — Aventura 8-bit</title>
+<style>
+:root{color-scheme:dark;--bg:#07130e;--panel:#10251a;--line:#52734d;--ink:#e7f2c8;--accent:#f4df58}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:monospace;overscroll-behavior:none}body{display:flex;justify-content:center;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}main{width:min(100%,620px);padding:12px 0 18px}.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.brand{font-weight:bold;letter-spacing:2px;color:#f5e76a;font-size:clamp(17px,4vw,23px);text-shadow:2px 2px #8c3d28}.stats{display:flex;gap:10px;font-size:12px;flex-wrap:wrap;justify-content:flex-end}.stats span{white-space:nowrap}.screen{border:4px solid #9dbb72;background:#0b2116;box-shadow:0 0 0 3px #253d2b;position:relative;overflow:hidden}canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}.hint{text-align:center;font-size:11px;color:#b5c99c;margin:10px 0}.controls{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center;margin-top:8px}.pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px);gap:5px;justify-content:center}.ctl{border:2px solid #75955c;border-radius:8px;background:#1a3825;color:#f5efb0;font:bold 20px monospace;box-shadow:0 3px #07100b;touch-action:none;user-select:none}.ctl:active,.ctl.down{background:#52763c;transform:translateY(2px);box-shadow:0 1px #07100b}.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions .ctl{min-height:55px;font-size:14px}.actions .sword{background:#53351e;border-color:#c49a54}.actions .map{background:#243d42;border-color:#7ba5a1}.foot{font-size:10px;color:#82977b;text-align:center;margin-top:13px;line-height:1.5}.overlay{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}.overlay.show{display:flex}.dialog{width:min(100%,420px);background:#10251a;border:3px solid #a8c77a;padding:16px;box-shadow:0 0 0 4px #203b28}.dialog h2{color:#f5e76a;margin:0 0 8px;font-size:18px}.dialog p{font-size:12px;line-height:1.5}.mapgrid{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:12px 0}.cell{aspect-ratio:1;background:#1b3323;border:1px solid #39543a}.cell.seen{background:#71934b}.cell.current{background:#f2d94d;box-shadow:0 0 0 1px white}.cell.fragment{outline:2px solid #e6a84b}.dialog button{width:100%;padding:11px;background:#294a30;border:2px solid #91b56a;color:white;font:bold 14px monospace}.start{position:absolute;inset:0;background:#06140ddf;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.start h1{font-size:clamp(24px,7vw,38px);color:#f6e45a;text-shadow:3px 3px #8b3c28;margin:0 0 8px}.start p{font-size:12px;line-height:1.5;max-width:330px}.start button{padding:12px 25px;background:#365d2c;border:2px solid #b5d17b;color:#fff;font:bold 16px monospace;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="brand">SABRE WULF</div><div class="stats"><span id="sector">SECTOR 08,08</span><span id="lives">♥ ♥ ♥</span><span id="score">0000</span><span id="parts">AMULETO 0/4</span></div></div>
+ <div class="screen"><canvas id="game" width="384" height="288" aria-label="Juego Sabre Wulf"></canvas><div class="start" id="start"><h1>SABRE WULF</h1><p>Explora una jungla de 16 × 16 sectores. Encuentra los cuatro fragmentos del amuleto y evita a las criaturas.</p><p>Movimiento táctil · Espada · 256 pantallas conectadas</p><button id="play">COMENZAR</button></div></div>
+ <div class="hint">Explora las salidas de los bordes para cambiar de sector.</div>
+ <div class="controls">
+  <div class="pad"><button class="ctl up" data-dir="up">▲</button><button class="ctl left" data-dir="left">◀</button><button class="ctl down" data-dir="down">▼</button><button class="ctl right" data-dir="right">▶</button></div>
+  <div class="actions"><button class="ctl sword" id="sword">⚔ ESPADA</button><button class="ctl map" id="map">▦ MAPA</button></div>
+ </div>
+ <div class="foot">Inspirado en la aventura clásica de 8 bits · Prototipo V2<br>También puedes usar las flechas del teclado y la barra espaciadora.</div>
+</main>
+<div class="overlay" id="mapbox"><div class="dialog"><h2>MAPA DE LA JUNGLA</h2><p>Los sectores verdes ya han sido visitados. El amarillo indica tu posición.</p><div class="mapgrid" id="mapgrid"></div><button id="closemap">VOLVER AL JUEGO</button></div></div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=384,H=288,T=24,COLS=16,ROWS=12,GRID=16;
+const ui={sector:document.getElementById('sector'),lives:document.getElementById('lives'),score:document.getElementById('score'),parts:document.getElementById('parts'),start:document.getElementById('start'),mapbox:document.getElementById('mapbox'),mapgrid:document.getElementById('mapgrid')};
+let sx=7,sy=7,score=0,lives=3,parts=0,running=false,invuln=0,attack=0,last=0,moveClock=0;
+const seen=new Set(),collected=new Set(),held={up:false,down:false,left:false,right:false};
+const fragments=[{x:2,y:2},{x:13,y:3},{x:4,y:13},{x:12,y:12}];
+const player={x:W/2,y:H/2,dir:'down',step:0};let enemies=[];
+function hash(a,b,c=0){let n=(a*73856093)^(b*19349663)^(c*83492791);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
+function key(x=sx,y=sy){return x+','+y}
+function edge(side){let n;if(side==='left')n=hash(sx,sy,1);else if(side==='right')n=hash(sx+1,sy,1);else if(side==='up')n=hash(sx,sy,2);else n=hash(sx,sy+1,2);return 3+Math.floor(n*10)}
+function openings(){return {left:edge('left'),right:edge('right'),up:edge('up'),down:edge('down')}}
+function currentFragment(){return fragments.findIndex((f,i)=>f.x===sx&&f.y===sy&&!collected.has(i))}
+function initEnemies(){enemies=[];let count=2+Math.floor(hash(sx,sy,9)*3);for(let i=0;i<count;i++){let x=35+hash(sx,sy,20+i)*310,y=35+hash(sx,sy,40+i)*210;enemies.push({x,y,dx:hash(sx,sy,60+i)>.5?1:-1,dy:hash(sx,sy,70+i)>.5?1:-1,phase:hash(sx,sy,80+i)*6})}}
+function enter(nx,ny,from){sx=Math.max(0,Math.min(15,nx));sy=Math.max(0,Math.min(15,ny));seen.add(key());initEnemies();if(from==='left')player.x=W-36;if(from==='right')player.x=36;if(from==='up')player.y=H-36;if(from==='down')player.y=36;updateUI();}
+function updateUI(){ui.sector.textContent='SECTOR '+String(sx+1).padStart(2,'0')+','+String(sy+1).padStart(2,'0');ui.lives.textContent='♥ '.repeat(lives).trim()||'SIN VIDAS';ui.score.textContent=String(score).padStart(4,'0');ui.parts.textContent='AMULETO '+parts+'/4'}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function drawTree(x,y){rect(x+7,y+13,5,10,'#744326');rect(x+2,y+5,16,12,'#174d29');rect(x+5,y,11,12,'#26733a');rect(x+7,y+3,3,3,'#58a344')}
+function draw(){rect(0,0,W,H,'#0b2918');let seed=Math.floor(hash(sx,sy,5)*9999);for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){let r=hash(sx*17+x,sy*19+y,seed);if(r>.76)drawTree(x*T,y*T);else if(r>.59){rect(x*T+5,y*T+17,3,2,'#9b9b36');rect(x*T+14,y*T+7,2,2,'#a9b84b')}}
+// clear central travel lanes and perimeter approach
+rect(24,24,W-48,H-48,'#174b2b');for(let i=0;i<30;i++){let x=hash(sx,sy,100+i)*W,y=hash(sx,sy,200+i)*H;if(x>45&&x<W-45&&y>45&&y<H-45&&hash(sx,sy,300+i)>.45)drawTree(Math.floor(x/T)*T,Math.floor(y/T)*T)}
+let o=openings();rect(0,0,W,24,'#091a11');rect(0,H-24,W,24,'#091a11');rect(0,0,24,H,'#091a11');rect(W-24,0,24,H,'#091a11');rect(0,o.up*T/2-12,24,24,'#174b2b');rect(W-24,o.down*T/2-12,24,24,'#174b2b');rect(o.left*T/2-12,0,24,24,'#174b2b');rect(o.right*T/2-12,H-24,24,24,'#174b2b');
+// openings centered on each edge (tile positions map to pixel centers)
+rect(0,o.left* T,24,48,'#174b2b');rect(W-24,o.right*T,24,48,'#174b2b');rect(o.up*T,0,48,24,'#174b2b');rect(o.down*T,H-24,48,24,'#174b2b');
+let fi=currentFragment();if(fi>=0){let f=fragments[fi];rect(181,128,22,22,'#f3d64e');rect(186,133,12,12,'#fff4a1');rect(190,137,4,4,'#a94b26')}
+for(let e of enemies){rect(e.x-7,e.y-5,14,12,'#b5c54a');rect(e.x-5,e.y-9,10,7,'#6b8d36');rect(e.x-4,e.y-1,3,3,'#10170d');rect(e.x+2,e.y-1,3,3,'#10170d')}
+// hero
+if(invuln%8<5){let x=player.x,y=player.y;rect(x-6,y-11,12,9,'#e4b77a');rect(x-7,y-14,14,5,'#4e2d18');rect(x-8,y-2,16,12,'#d7e3c1');rect(x-7,y+8,5,7,'#8a4c25');rect(x+2,y+8,5,7,'#8a4c25');rect(x-3,y-8,2,2,'#111');rect(x+2,y-8,2,2,'#111');if(attack>0){if(player.dir==='left')rect(x-22,y-5,14,3,'#e9e9d2');else if(player.dir==='right')rect(x+8,y-5,14,3,'#e9e9d2');else if(player.dir==='up')rect(x-2,y-25,3,14,'#e9e9d2');else rect(x-2,y+12,3,14,'#e9e9d2')}}
+// sector coordinate marker
+ctx.fillStyle='#d9e9b9';ctx.font='9px monospace';ctx.fillText('JUNGLA '+String(sx+1).padStart(2,'0')+'-'+String(sy+1).padStart(2,'0'),8,12);
+}
+function attackNow(){if(!running)return;attack=12;let hit=false;for(let i=enemies.length-1;i>=0;i--){let e=enemies[i],dx=e.x-player.x,dy=e.y-player.y;if(Math.hypot(dx,dy)<43){enemies.splice(i,1);score+=100;hit=true}}if(hit)updateUI()}
+function move(dt){if(!running)return;let dx=0,dy=0;if(held.left){dx=-1;player.dir='left'}else if(held.right){dx=1;player.dir='right'}if(held.up){dy=-1;player.dir='up'}else if(held.down){dy=1;player.dir='down'}if(dx||dy){let len=Math.hypot(dx,dy);player.x+=dx/len*105*dt;player.y+=dy/len*105*dt;player.step+=dt*12}
+let o=openings();if(player.x<19&&sy>=0&&player.y>o.left*T&&player.y<(o.left+2)*T&&sx>0)enter(sx-1,sy,'left');else if(player.x>W-19&&player.y>o.right*T&&player.y<(o.right+2)*T&&sx<15)enter(sx+1,sy,'right');else if(player.y<19&&player.x>o.up*T&&player.x<(o.up+2)*T&&sy>0)enter(sx,sy-1,'up');else if(player.y>H-19&&player.x>o.down*T&&player.x<(o.down+2)*T&&sy<15)enter(sx,sy+1,'down');
+player.x=Math.max(13,Math.min(W-13,player.x));player.y=Math.max(19,Math.min(H-13,player.y));
+for(let e of enemies){e.phase+=dt*2.2;e.x+=e.dx*(25+Math.sin(e.phase)*12)*dt;e.y+=e.dy*(20+Math.cos(e.phase)*10)*dt;if(e.x<30||e.x>W-30)e.dx*=-1;if(e.y<30||e.y>H-30)e.dy*=-1;if(Math.hypot(e.x-player.x,e.y-player.y)<17&&invuln<=0){lives--;invuln=2;player.x=W/2;player.y=H/2;updateUI();if(lives<=0){running=false;ui.start.style.display='flex';ui.start.querySelector('h1').textContent='FIN DE PARTIDA';ui.start.querySelector('p').textContent='Puntuación: '+score+' · Fragmentos: '+parts+'/4';ui.start.querySelector('button').textContent='VOLVER A JUGAR'}}}
+if(fiCheck()){parts++;collected.add(fragments.findIndex(f=>f.x===sx&&f.y===sy));score+=500;updateUI()}
+if(invuln>0)invuln-=dt*8;if(attack>0)attack--;
+}
+function fiCheck(){let i=currentFragment();if(i>=0&&Math.hypot(player.x-W/2,player.y-H/2)<20)return true;return false}
+function frame(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;move(dt);draw();requestAnimationFrame(frame)}
+function start(){sx=7;sy=7;score=0;lives=3;parts=0;collected.clear();seen.clear();player.x=W/2;player.y=H/2;invuln=0;attack=0;seen.add(key());initEnemies();running=true;ui.start.style.display='none';updateUI()}
+document.getElementById('play').addEventListener('click',start);document.getElementById('sword').addEventListener('pointerdown',e=>{e.preventDefault();attackNow()});
+for(const b of document.querySelectorAll('[data-dir]')){const d=b.dataset.dir;const on=e=>{e.preventDefault();held[d]=true;b.classList.add('down');try{b.setPointerCapture(e.pointerId)}catch(_){}};const off=e=>{e.preventDefault();held[d]=false;b.classList.remove('down')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)}
+document.getElementById('map').addEventListener('click',()=>{ui.mapgrid.innerHTML='';for(let y=0;y<16;y++)for(let x=0;x<16;x++){let c=document.createElement('div');c.className='cell'+(seen.has(x+','+y)?' seen':'')+(x===sx&&y===sy?' current':'')+(fragments.some((f,i)=>f.x===x&&f.y===y&&!collected.has(i))?' fragment':'');ui.mapgrid.appendChild(c)}ui.mapbox.classList.add('show')});document.getElementById('closemap').addEventListener('click',()=>ui.mapbox.classList.remove('show'));
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase(),m={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};if(m[k]){held[m[k]]=true;e.preventDefault()}if(k===' '){attackNow();e.preventDefault()}});window.addEventListener('keyup',e=>{let k=e.key.toLowerCase(),m={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};if(m[k])held[m[k]]=false});window.addEventListener('blur',()=>Object.keys(held).forEach(k=>held[k]=false));
+enter(sx,sy);requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
